@@ -46,7 +46,9 @@ jobs:
         run: pip install "ansible-core<2.19"
 
       - name: Test Supervisor handlers
-        run: python tests/test_supervisor.py
+        run: |
+          python tests/test_supervisor.py
+          python tests/test_supervisor.py --two-flushes
 
       - name: QA checks
         run: ./run-qa-checks

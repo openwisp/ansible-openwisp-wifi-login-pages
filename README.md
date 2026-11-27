@@ -227,6 +227,7 @@ only the login pages process:
 ```shell
 pip install 'ansible-core>=2.21.4,<2.22' 'supervisor>=4.2,<5'
 python tests/test_supervisor.py
+python tests/test_supervisor.py --two-flushes
 ```
 
 These checks do not replace the full deployment tests below.

@@ -13,6 +13,14 @@
   changed_when: true
   become: true
 
+- name: Clear WiFi Login Pages update result
+  ansible.builtin.set_fact:
+    supervisord_update_wifi_login_pages:
+      stdout: ""
+  listen:
+    - Update WiFi Login Pages configuration
+    - Restart WiFi Login Pages
+
 - name: Restart nginx
   ansible.builtin.service:
     name: nginx

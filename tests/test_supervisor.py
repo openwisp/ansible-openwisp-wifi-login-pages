@@ -9,6 +9,7 @@ import sys
 import tempfile
 import time
 
+two_flushes = "--two-flushes" in sys.argv
 root = Path(__file__).resolve().parents[1]
 env_bin = Path(sys.executable).parent
 
@@ -67,6 +68,14 @@ startsecs=0
             else 0
         )
 
+    flush_configuration = (
+        """
+    - name: Apply configuration before a later application build
+      ansible.builtin.meta: flush_handlers
+"""
+        if two_flushes
+        else ""
+    )
     playbook = temp / "test.yml"
     playbook.write_text(
         f"""---
@@ -91,7 +100,7 @@ startsecs=0
           startsecs=0
           environment=REVISION="{{{{ revision }}}}"
       notify: Update WiFi Login Pages configuration
-    - name: Represent an application build
+{flush_configuration}    - name: Represent an application build
       ansible.builtin.debug:
         msg: Application build
       changed_when: restart_app | bool
@@ -112,7 +121,9 @@ startsecs=0
             if (temp / "supervisor.sock").exists():
                 try:
                     unrelated_pid = ctl(
-                        "pid", "unrelated", timeout=max(0, startup_deadline - time.monotonic())
+                        "pid",
+                        "unrelated",
+                        timeout=max(0, startup_deadline - time.monotonic()),
                     )
                     if int(unrelated_pid) > 0:
                         break
@@ -121,13 +132,16 @@ startsecs=0
             time.sleep(min(0.1, max(0, startup_deadline - time.monotonic())))
         else:
             raise TimeoutError("Unrelated process did not start")
-        for label, revision, restart, expected_starts, expected_restarts in [
+        cases = [
             ("first install", 1, True, 1, 0),
             ("application change", 1, True, 2, 1),
             ("configuration and application change", 2, True, 3, 1),
             ("configuration-only change", 3, False, 4, 1),
             ("no change", 3, False, 4, 1),
-        ]:
+        ]
+        if two_flushes:
+            cases = [("two handler flushes", 1, True, 2, 1)]
+        for label, revision, restart, expected_starts, expected_restarts in cases:
             output = subprocess.run(
                 [
                     str(env_bin / "ansible-playbook"),
