@@ -9,4 +9,5 @@ if [ "${MOLECULE_DISTRO:-}" = ubuntu2004 ]; then
 fi
 cache=${CI_DEPS_CACHE:-"$HOME/.cache/ci-deps"}/ansible-collections
 mkdir -p "$cache"
-ansible-galaxy collection install -r molecule/resources/requirements.yml -p "$cache"
+# Do not let globally installed collections leave the shared cache empty.
+ANSIBLE_COLLECTIONS_PATH="$cache" ansible-galaxy collection install -r molecule/resources/requirements.yml -p "$cache"

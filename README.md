@@ -261,7 +261,6 @@ docker pull geerlingguy/docker-debian12-ansible:latest
 **Step 5**: Install ansible dependencies
 
 ```
-ansible-galaxy collection install community.docker
 ansible-galaxy collection install -r molecule/resources/requirements.yml
 ```
 
