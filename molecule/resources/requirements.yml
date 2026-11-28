@@ -1,0 +1,7 @@
+---
+collections:
+  - name: community.general
+    # Version 14 requires Ansible 2.19; Ubuntu 20.04 uses Ansible 2.18.
+    version: ">=3.6.0,<14.0.0"
+  - name: community.docker
+  - name: ansible.posix
