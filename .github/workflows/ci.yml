@@ -17,9 +17,11 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  build:
+  test:
     name: Build ${{ matrix.distro }}
     runs-on: ubuntu-24.04
+    env:
+      AI_REVIEW_CACHE_GLOB: molecule/resources/requirements.yml
 
     strategy:
       fail-fast: false
@@ -30,6 +32,11 @@ jobs:
           - ubuntu2004
           - debian13
           - debian12
+        legacy-ansible:
+          - "ansible-core<2.19"
+        include:
+          - distro: ubuntu2404
+            review_default: true # Used by on-demand AI reviews
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -38,31 +45,49 @@ jobs:
           persist-credentials: false
 
       - name: Set up Python
+        id: python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
 
+      - name: Identify runner image
+        id: platform
+        run: echo "image_os=$ImageOS" >> "$GITHUB_OUTPUT"
+
+      - name: Cache pip downloads
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/pip
+          key: >-
+            ${{ format('{0}-{1}-{2}-pip-{3}-{4}', runner.os, runner.arch,
+                steps.platform.outputs.image_os, steps.python.outputs.python-version,
+                hashFiles('requirements-test.txt', 'requirements.txt', 'requirements-qa.txt', 'setup.py',
+                'install-ci-deps.sh', 'install-dev.sh')) }}
+
+      - name: Cache Ansible collections
+        uses: openwisp/openwisp-actions/.github/actions/ci-cache@7dd9179d47cc950e9e42e36dd881248554684218 # merged PR 41
+        with:
+          mode: write
+          dependency-glob: ${{ env.AI_REVIEW_CACHE_GLOB }}
+          image-os: ${{ steps.platform.outputs.image_os }}
+          python-version: ${{ steps.python.outputs.python-version }}
+
       - name: Install Dependencies
         id: deps
-        run: |
-          pip install -U pip wheel setuptools
-          pip install -r requirements-test.txt
-          ansible-galaxy collection install "community.general:>=3.6.0"
-
-      - name: Downgrade ansible on Ubuntu 20.04 LTS
-        if: matrix.distro == 'ubuntu2004'
-        run: pip install "ansible-core<2.19"
+        env:
+          MOLECULE_DISTRO: ${{ matrix.distro }}
+          LEGACY_ANSIBLE: ${{ matrix.legacy-ansible }}
+        run: ./install-ci-deps.sh
 
       - name: QA checks
         continue-on-error: true
-        run: ./run-qa-checks
+        run: >-
+          ANSIBLE_COLLECTIONS_PATH="$HOME/.cache/ci-deps/ansible-collections:$HOME/.ansible/collections:/usr/share/ansible/collections"
+          ./run-qa-checks
 
       - name: Tests
         if: ${{ !cancelled() && steps.deps.conclusion == 'success' }}
-        run: |
-          mkdir -p ~/.ansible/roles
-          ln -s "$GITHUB_WORKSPACE" ~/.ansible/roles/openwisp.wifi_login_pages
-          molecule test
+        run: ./runtests
         env:
           ROLE_NAME: openwisp2
           PY_COLORS: "1"
