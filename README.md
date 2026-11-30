@@ -264,10 +264,12 @@ docker pull geerlingguy/docker-debian12-ansible:latest
 ansible-galaxy collection install -r molecule/resources/requirements.yml
 ```
 
-**Step 6**: Run tests
+**Step 6**: Run molecule test
 
 ```
-./runtests --scenario-name=local
+molecule test -s local
 ```
 
 If you don't get any error message it means that the tests ran successfully without errors.
+
+**ProTip:** Use `molecule test --destroy=never` to speed up subsequent test runs.
