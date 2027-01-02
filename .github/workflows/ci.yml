@@ -79,6 +79,11 @@ jobs:
           LEGACY_ANSIBLE: ${{ matrix.legacy-ansible }}
         run: ./install-ci-deps.sh
 
+      - name: Test Supervisor handlers
+        run: |
+          python tests/test_supervisor.py
+          python tests/test_supervisor.py --two-flushes
+
       - name: QA checks
         continue-on-error: true
         run: >-
